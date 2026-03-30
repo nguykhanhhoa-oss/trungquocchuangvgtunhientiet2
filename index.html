@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phiếu Học Tập Tương Tác - Địa Lí 11</title>
+    
+    <!-- Nhúng thư viện React -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Nhúng Babel để biên dịch React trực tiếp trên trình duyệt -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Nhúng thư viện Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .animate-fadeIn { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .7; transform: scale(1.05); } }
+        .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // BƯỚC 1: BẠN SẼ DÁN ĐƯỜNG LINK GOOGLE SCRIPT CỦA MÌNH VÀO ĐÂY (NẰM TRONG CẶP NGOẶC KÉP)
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwqYdFfYiX1dcyxIv4TOo3GDQ1rZLtrMLgk7L1CTeYTXsVH0RvvaqAaAAcFHH-unJooyA/exec';
+
+        // --- CÁC ICON ĐƯỢC NHÚNG TRỰC TIẾP ĐỂ KHÔNG PHỤ THUỘC THƯ VIỆN NGOÀI ---
+        const Icon = ({ children, className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+        const Clock = ({ className }) => <Icon className={className}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Icon>;
+        const User = ({ className }) => <Icon className={className}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></Icon>;
+        const BookOpen = ({ className }) => <Icon className={className}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></Icon>;
+        const Award = ({ className }) => <Icon className={className}><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></Icon>;
+        const Play = ({ className }) => <Icon className={className}><polygon points="5 3 19 12 5 21 5 3"/></Icon>;
+        const CheckCircle = ({ className }) => <Icon className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></Icon>;
+        const XCircle = ({ className }) => <Icon className={className}><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></Icon>;
+        const Info = ({ className }) => <Icon className={className}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></Icon>;
+        const RefreshCw = ({ className }) => <Icon className={className}><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></Icon>;
+        const Loader2 = ({ className }) => <Icon className={className}><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="4.93" x2="19.07" y2="7.76"/></Icon>;
+
+        // --- ỨNG DỤNG CHÍNH ---
+        function App() {
+            const [step, setStep] = useState('intro'); // 'intro', 'quiz'
+            const [student, setStudent] = useState({ name: '', class: '' });
+            const [timeLeft, setTimeLeft] = useState(300); // 5 minutes = 300 seconds
+            const [submitted, setSubmitted] = useState(false);
+            const [showResultModal, setShowResultModal] = useState(false);
+            
+            // States for answers
+            const [ansQ1, setAnsQ1] = useState({}); // { tagId: zoneId }
+            const [ansQ2, setAnsQ2] = useState({}); // { leftId: rightId }
+            const [ansQ3, setAnsQ3] = useState('');
+            const [ansQ4, setAnsQ4] = useState({}); // { id: 'Đúng'/'Sai' }
+            const [ansQ5, setAnsQ5] = useState(''); // Textarea string
+            const [isSubmitting, setIsSubmitting] = useState(false); // Trạng thái đang gửi dữ liệu
+
+            // Interactive states for Q1 & Q2
+            const [activeQ1Tag, setActiveQ1Tag] = useState(null);
+            const [activeQ2Left, setActiveQ2Left] = useState(null);
+
+            // Timer logic
+            useEffect(() => {
+                let timer;
+                if (step === 'quiz' && !submitted && timeLeft > 0) {
+                    timer = setInterval(() => {
+                        setTimeLeft((prev) => {
+                            if (prev <= 1) {
+                                handleSubmit();
+                                return 0;
+                            }
+                            return prev - 1;
+                        });
+                    }, 1000);
+                }
+                return () => clearInterval(timer);
+            }, [step, submitted, timeLeft]);
+
+            const formatTime = (seconds) => {
+                const m = Math.floor(seconds / 60);
+                const s = seconds % 60;
+                return `${m}:${s < 10 ? '0' : ''}${s}`;
+            };
+
+            const handleStart = () => {
+                if (student.name.trim() && student.class.trim()) {
+                    setStep('quiz');
+                } else {
+                    alert("Vui lòng nhập đầy đủ Họ Tên và Lớp!");
+                }
+            };
+
+            const handleRetry = () => {
+                setAnsQ1({});
+                setAnsQ2({});
+                setAnsQ3('');
+                setAnsQ4({});
+                setAnsQ5('');
+                setTimeLeft(300);
+                setSubmitted(false);
+                setShowResultModal(false);
+                setActiveQ1Tag(null);
+                setActiveQ2Left(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            // --- DATA ---
+            const q1Tags = [
+                { id: '1', text: '1. Dòng chảy mạnh, giàu tiềm năng thủy điện' },
+                { id: '2', text: '2. Cung cấp nước cho nông nghiệp và nuôi trồng thủy sản' },
+                { id: '3', text: '3. Thường gây lũ vào mùa hạ' },
+                { id: '4', text: '4. Thuận lợi phát triển giao thông đường thủy' }
+            ];
+            
+            const q2Left = [
+                { id: '1', text: '1. Sông' },
+                { id: '2', text: '2. Hồ nước ngọt' },
+                { id: '3', text: '3. Rừng' },
+                { id: '4', text: '4. Biển' }
+            ];
+            const q2Right = [
+                { id: 'A', text: 'A. Cung cấp nguyên liệu cho công nghiệp chế biến gỗ' },
+                { id: 'B', text: 'B. Có giá trị về thủy lợi và du lịch' },
+                { id: 'C', text: 'C. Cung cấp nước và phát triển thủy điện' },
+                { id: 'D', text: 'D. Giàu hải sản, thuận lợi nuôi trồng và khai thác' }
+            ];
+            const q2Colors = ['bg-pink-200 border-pink-500', 'bg-blue-200 border-blue-500', 'bg-yellow-200 border-yellow-500', 'bg-green-200 border-green-500'];
+
+            const q4Items = [
+                { id: '1', text: '1. Sông ở miền Tây Trung Quốc có dòng chảy yếu.' },
+                { id: '2', text: '2. Rừng Trung Quốc tập trung chủ yếu ở miền Đông.' },
+                { id: '3', text: '3. Trung Quốc có nhiều loại hải sản có giá trị kinh tế cao.' },
+                { id: '4', text: '4. Khoáng sản kim loại của Trung Quốc phân bố rất ít.' }
+            ];
+
+            // --- EVALUATION LOGIC ---
+            const evaluate = () => {
+                let scores = { q1: 0, q2: 0, q3: 0, q4: 0, q5: 0 };
+                let isCorrect = { q1: false, q2: false, q3: false, q4: false, q5: false };
+
+                // Q1: 1->A, 2->B, 3->B, 4->B
+                let q1C = 0;
+                if (ansQ1['1'] === 'A') q1C++;
+                if (ansQ1['2'] === 'B') q1C++;
+                if (ansQ1['3'] === 'B') q1C++;
+                if (ansQ1['4'] === 'B') q1C++;
+                scores.q1 = q1C * 0.5;
+                if (q1C === 4) isCorrect.q1 = true;
+
+                // Q2: 1->C, 2->B, 3->A, 4->D
+                let q2C = 0;
+                if (ansQ2['1'] === 'C') q2C++;
+                if (ansQ2['2'] === 'B') q2C++;
+                if (ansQ2['3'] === 'A') q2C++;
+                if (ansQ2['4'] === 'D') q2C++;
+                scores.q2 = q2C * 0.5;
+                if (q2C === 4) isCorrect.q2 = true;
+
+                // Q3: C
+                if (ansQ3 === 'C') { scores.q3 = 2; isCorrect.q3 = true; }
+
+                // Q4: 1-Sai, 2-Đúng, 3-Đúng, 4-Sai
+                let q4C = 0;
+                if (ansQ4['1'] === 'Sai') q4C++;
+                if (ansQ4['2'] === 'Đúng') q4C++;
+                if (ansQ4['3'] === 'Đúng') q4C++;
+                if (ansQ4['4'] === 'Sai') q4C++;
+                scores.q4 = q4C * 0.5;
+                if (q4C === 4) isCorrect.q4 = true;
+
+                // Q5: Tự luận (Chấm điểm tự động dựa trên độ dài và từ khóa)
+                let q5S = 0;
+                const q5text = ansQ5.trim().toLowerCase();
+                if (q5text.length > 5) {
+                    q5S += 0.5; // Có nhập nội dung hợp lý
+                    if (q5text.includes('đông') || q5text.includes('tây')) {
+                        q5S += 0.5; // Nêu được miền
+                    }
+                    // Các từ khóa giải thích
+                    if (q5text.includes('đồng bằng') || q5text.includes('mưa') || 
+                        q5text.includes('thuận lợi') || q5text.includes('hiểm trở') || 
+                        q5text.includes('khắc nghiệt') || q5text.includes('nước') ||
+                        q5text.includes('khí hậu') || q5text.includes('địa hình')) {
+                        q5S += 1.0; 
+                    }
+                }
+                scores.q5 = q5S;
+                if (q5S === 2) isCorrect.q5 = true;
+
+                const total = scores.q1 + scores.q2 + scores.q3 + scores.q4 + scores.q5;
+                const perfectCount = Object.values(isCorrect).filter(Boolean).length;
+
+                let feedback = '';
+                const percentage = (total / 10) * 100;
+                if (percentage >= 90) feedback = 'Xuất sắc!';
+                else if (percentage >= 70) feedback = 'Tốt!';
+                else if (percentage >= 50) feedback = 'Cần luyện thêm!';
+                else feedback = 'Xem lại bài nhé!';
+
+                return { scores, isCorrect, total, perfectCount, feedback };
+            };
+
+            const results = submitted ? evaluate() : null;
+
+            const handleSubmit = async () => {
+                if (isSubmitting) return;
+                
+                // Lấy điểm số ngay tại thời điểm nộp bài
+                const currentResults = evaluate(); 
+                setIsSubmitting(true);
+
+                try {
+                    // Chỉ gửi dữ liệu nếu bạn đã thay link Google Script
+                    if (SCRIPT_URL && SCRIPT_URL !== 'THAY_LINK_GOOGLE_SCRIPT_CUA_BAN_VAO_DAY') {
+                        const payload = {
+                            timestamp: new Date().toLocaleString('vi-VN'),
+                            name: student.name,
+                            className: student.class,
+                            totalScore: currentResults.total,
+                            q1: currentResults.scores.q1,
+                            q2: currentResults.scores.q2,
+                            q3: currentResults.scores.q3,
+                            q4: currentResults.scores.q4,
+                            q5: currentResults.scores.q5,
+                            feedback: currentResults.feedback,
+                            tuLuanText: ansQ5
+                        };
+
+                        await fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            mode: 'no-cors', // Dùng no-cors để tránh lỗi chặn từ trình duyệt
+                            headers: {
+                                'Content-Type': 'text/plain;charset=utf-8',
+                            },
+                            body: JSON.stringify(payload)
+                        });
+                    }
+                } catch (error) {
+                    console.error("Lỗi khi gửi dữ liệu lên Google Sheets:", error);
+                } finally {
+                    setIsSubmitting(false);
+                    setSubmitted(true);
+                    setShowResultModal(true);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            };
+
+            const getBorderClass = (isQCorrect) => {
+                if (!submitted) return 'border-2 border-transparent';
+                return isQCorrect ? 'border-4 border-green-500 shadow-green-200' : 'border-4 border-red-500 shadow-red-200';
+            };
+
+            // Render Helpers
+            const renderQ1 = () => {
+                const handleTagClick = (id) => {
+                    if (submitted) return;
+                    setActiveQ1Tag(activeQ1Tag === id ? null : id);
+                };
+
+                const handleZoneClick = (zoneId) => {
+                    if (submitted || !activeQ1Tag) return;
+                    setAnsQ1({ ...ansQ1, [activeQ1Tag]: zoneId });
+                    setActiveQ1Tag(null);
+                };
+
+                const handleRemoveTag = (tagId, e) => {
+                    e.stopPropagation();
+                    if (submitted) return;
+                    const newAns = { ...ansQ1 };
+                    delete newAns[tagId];
+                    setAnsQ1(newAns);
+                };
+
+                return (
+                    <div className={`bg-white rounded-2xl p-6 shadow-md mb-8 ${getBorderClass(results?.isCorrect?.q1)}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-xl font-bold text-blue-900">Câu 1 – KÉO THẢ (2 điểm)</h3>
+                            {submitted && (results.isCorrect.q1 ? <CheckCircle className="text-green-500 w-8 h-8" /> : <XCircle className="text-red-500 w-8 h-8" />)}
+                        </div>
+                        <p className="text-gray-600 mb-4 font-medium italic">Ghép các đặc điểm với khu vực tự nhiên tương ứng của Trung Quốc (Chạm vào thẻ, sau đó chạm vào ô miền để thả).</p>
+                        
+                        {/* Unassigned Tags Bank */}
+                        <div className="flex flex-wrap gap-2 mb-6 min-h-[60px] p-3 bg-gray-50 rounded-xl border-2 border-dashed border-gray-300">
+                            {q1Tags.map(tag => {
+                                if (ansQ1[tag.id]) return null;
+                                return (
+                                    <button
+                                        key={tag.id}
+                                        onClick={() => handleTagClick(tag.id)}
+                                        className={`px-4 py-2 rounded-full text-sm font-bold shadow-sm transition-all duration-200 
+                                            ${activeQ1Tag === tag.id ? 'bg-pink-500 text-white scale-105 ring-4 ring-pink-200' : 'bg-yellow-400 text-yellow-900 hover:bg-yellow-300'}`}
+                                    >
+                                        {tag.text}
+                                    </button>
+                                );
+                            })}
+                            {Object.keys(ansQ1).length === 4 && <span className="text-gray-400 text-sm m-auto">Đã phân loại tất cả thẻ</span>}
+                        </div>
+
+                        {/* Drop Zones */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {['A', 'B'].map(zoneId => {
+                                const zoneName = zoneId === 'A' ? 'A. Miền Tây' : 'B. Miền Đông';
+                                const assignedTags = q1Tags.filter(t => ansQ1[t.id] === zoneId);
+                                return (
+                                    <div 
+                                        key={zoneId}
+                                        onClick={() => handleZoneClick(zoneId)}
+                                        className={`min-h-[150px] p-4 rounded-xl border-4 transition-all duration-300 flex flex-col items-center
+                                            ${activeQ1Tag ? 'border-pink-400 bg-pink-50 cursor-pointer animate-pulse' : 'border-blue-100 bg-blue-50'}
+                                            ${submitted && results?.isCorrect?.q1 === false ? 'border-red-200' : ''}`}
+                                    >
+                                        <h4 className="font-bold text-lg text-blue-900 mb-3">{zoneName}</h4>
+                                        <div className="flex flex-col gap-2 w-full">
+                                            {assignedTags.map(tag => (
+                                                <div key={tag.id} className="bg-white border-2 border-yellow-400 text-blue-900 text-sm font-bold p-2 rounded-lg flex justify-between items-center shadow-sm">
+                                                    <span>{tag.text}</span>
+                                                    {!submitted && (
+                                                        <button onClick={(e) => handleRemoveTag(tag.id, e)} className="text-gray-400 hover:text-red-500 ml-2">
+                                                            <XCircle className="w-5 h-5" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            ))}
+                                            {assignedTags.length === 0 && <span className="text-blue-300 text-sm m-auto text-center mt-4">Chạm vào vùng này để thả thẻ</span>}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        
+                        {submitted && !results.isCorrect.q1 && (
+                            <div className="mt-4 p-3 bg-red-50 text-red-800 rounded-lg text-sm">
+                                <strong>Đáp án đúng:</strong> 1 → A (Miền Tây); 2, 3, 4 → B (Miền Đông)
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            const renderQ2 = () => {
+                const handleLeftClick = (id) => {
+                    if (submitted) return;
+                    setActiveQ2Left(activeQ2Left === id ? null : id);
+                };
+
+                const handleRightClick = (id) => {
+                    if (submitted || !activeQ2Left) return;
+                    
+                    // Remove any existing connection to this right item
+                    const newAns = { ...ansQ2 };
+                    Object.keys(newAns).forEach(key => {
+                        if (newAns[key] === id) delete newAns[key];
+                    });
+                    
+                    newAns[activeQ2Left] = id;
+                    setAnsQ2(newAns);
+                    setActiveQ2Left(null);
+                };
+
+                const getMatchColorClass = (leftId, rightId) => {
+                    // Find index of connection
+                    const connectionKeys = Object.keys(ansQ2);
+                    const colorIndex = connectionKeys.indexOf(leftId) % q2Colors.length;
+                    
+                    if (ansQ2[leftId] === rightId) return q2Colors[colorIndex];
+                    if (leftId && rightId === null && ansQ2[leftId]) return q2Colors[colorIndex];
+                    if (rightId && leftId === null) {
+                        // find if rightId is mapped
+                        const mappedLeft = Object.keys(ansQ2).find(key => ansQ2[key] === rightId);
+                        if (mappedLeft) {
+                            const cIdx = connectionKeys.indexOf(mappedLeft) % q2Colors.length;
+                            return q2Colors[cIdx];
+                        }
+                    }
+                    return 'bg-white border-gray-200';
+                };
+
+                return (
+                    <div className={`bg-white rounded-2xl p-6 shadow-md mb-8 ${getBorderClass(results?.isCorrect?.q2)}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-xl font-bold text-blue-900">Câu 2 – NỐI (2 điểm)</h3>
+                            {submitted && (results.isCorrect.q2 ? <CheckCircle className="text-green-500 w-8 h-8" /> : <XCircle className="text-red-500 w-8 h-8" />)}
+                        </div>
+                        <p className="text-gray-600 mb-6 font-medium italic">Nối tài nguyên với đặc điểm phù hợp (Chạm vào cột trái, sau đó chạm vào cột phải để nối).</p>
+
+                        <div className="flex flex-col md:flex-row gap-8 relative">
+                            {/* Left Column */}
+                            <div className="flex-1 flex flex-col gap-3">
+                                <h4 className="font-bold text-center text-blue-800 bg-blue-100 rounded-t-lg py-2">TÀI NGUYÊN</h4>
+                                {q2Left.map(item => {
+                                    const isMapped = !!ansQ2[item.id];
+                                    const colorClass = getMatchColorClass(item.id, null);
+                                    
+                                    return (
+                                        <button
+                                            key={item.id}
+                                            onClick={() => handleLeftClick(item.id)}
+                                            className={`p-3 rounded-xl border-2 text-left font-bold shadow-sm transition-all
+                                                ${activeQ2Left === item.id ? 'ring-4 ring-pink-300 border-pink-500 scale-105 z-10 relative bg-pink-50' : ''}
+                                                ${isMapped && activeQ2Left !== item.id ? colorClass : 'hover:bg-gray-50 border-gray-300 text-gray-700'}
+                                            `}
+                                        >
+                                            {item.text}
+                                            {isMapped && <span className="float-right text-xs bg-white/50 px-2 py-1 rounded-full">Đã nối</span>}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+
+                            {/* Right Column */}
+                            <div className="flex-1 flex flex-col gap-3">
+                                <h4 className="font-bold text-center text-pink-800 bg-pink-100 rounded-t-lg py-2">ĐẶC ĐIỂM</h4>
+                                {q2Right.map(item => {
+                                    const colorClass = getMatchColorClass(null, item.id);
+                                    const isMapped = colorClass !== 'bg-white border-gray-200';
+
+                                    return (
+                                        <button
+                                            key={item.id}
+                                            onClick={() => handleRightClick(item.id)}
+                                            className={`p-3 rounded-xl border-2 text-left font-medium text-sm shadow-sm transition-all h-full flex items-center
+                                                ${activeQ2Left ? 'cursor-pointer hover:border-pink-500 hover:bg-pink-50 animate-pulse' : ''}
+                                                ${isMapped ? colorClass : 'hover:bg-gray-50 border-gray-300 text-gray-700'}
+                                            `}
+                                        >
+                                            {item.text}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        </div>
+
+                        {submitted && !results.isCorrect.q2 && (
+                            <div className="mt-6 p-3 bg-red-50 text-red-800 rounded-lg text-sm">
+                                <strong>Đáp án đúng:</strong> 1 → C; 2 → B; 3 → A; 4 → D
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            const renderQ3 = () => {
+                const options = [
+                    { id: 'A', text: 'A. Đồng bằng châu thổ rộng lớn ở phía đông; núi cao, cao nguyên đồ sộ ở phía tây.' },
+                    { id: 'B', text: 'B. Thượng nguồn sông ở phía đông dốc, hẹp; hạ lưu ở phía đông thoải, lòng rộng.' },
+                    { id: 'C', text: 'C. Miền Tây nhiều rừng, đầm lầy; miền Đông có đất đai phù sa màu mỡ, nhiều lụt.' },
+                    { id: 'D', text: 'D. Miền Tây có khí hậu lục địa khắc nghiệt, miền Đông khí hậu hải dương ôn hòa.' }
+                ];
+
+                return (
+                    <div className={`bg-white rounded-2xl p-6 shadow-md mb-8 ${getBorderClass(results?.isCorrect?.q3)}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-xl font-bold text-blue-900">Câu 3 – TRẮC NGHIỆM (2 điểm)</h3>
+                            {submitted && (results.isCorrect.q3 ? <CheckCircle className="text-green-500 w-8 h-8" /> : <XCircle className="text-red-500 w-8 h-8" />)}
+                        </div>
+                        <p className="font-bold text-lg mb-4 text-gray-800">
+                            Phát biểu nào sau đây <span className="text-pink-600 underline">không đúng</span> về sự tương phản của thiên nhiên giữa miền Đông và miền Tây Trung Quốc?
+                        </p>
+                        <div className="flex flex-col gap-3">
+                            {options.map(opt => (
+                                <label key={opt.id} className={`flex items-start p-4 border-2 rounded-xl cursor-pointer transition-colors
+                                    ${ansQ3 === opt.id ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-200' : 'border-gray-200 hover:bg-gray-50'}
+                                    ${submitted ? 'pointer-events-none' : ''}
+                                `}>
+                                    <input
+                                        type="radio"
+                                        name="q3"
+                                        value={opt.id}
+                                        checked={ansQ3 === opt.id}
+                                        onChange={() => !submitted && setAnsQ3(opt.id)}
+                                        className="w-5 h-5 mt-1 mr-3 text-pink-600 focus:ring-pink-500"
+                                    />
+                                    <span className="text-gray-800 font-medium leading-relaxed">{opt.text}</span>
+                                </label>
+                            ))}
+                        </div>
+                        {submitted && !results.isCorrect.q3 && (
+                            <div className="mt-4 p-3 bg-red-50 text-red-800 rounded-lg text-sm">
+                                <strong>Đáp án đúng: C.</strong> Miền Tây nhiều rừng, đầm lầy là sai (rừng tập trung chủ yếu ở miền Đông).
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            const renderQ4 = () => {
+                return (
+                    <div className={`bg-white rounded-2xl p-6 shadow-md mb-8 ${getBorderClass(results?.isCorrect?.q4)}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-xl font-bold text-blue-900">Câu 4 – ĐÚNG / SAI (2 điểm)</h3>
+                            {submitted && (results.isCorrect.q4 ? <CheckCircle className="text-green-500 w-8 h-8" /> : <XCircle className="text-red-500 w-8 h-8" />)}
+                        </div>
+                        <div className="flex flex-col gap-4">
+                            {q4Items.map(item => (
+                                <div key={item.id} className="flex flex-col md:flex-row md:items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200 gap-4">
+                                    <span className="font-medium text-gray-800 flex-1">{item.text}</span>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => !submitted && setAnsQ4({ ...ansQ4, [item.id]: 'Đúng' })}
+                                            className={`px-6 py-2 rounded-lg font-bold border-2 transition-all min-w-[80px]
+                                                ${ansQ4[item.id] === 'Đúng' ? 'bg-green-500 text-white border-green-600 shadow-inner' : 'bg-white text-gray-600 border-gray-300 hover:bg-green-50'}
+                                            `}
+                                        >
+                                            Đúng
+                                        </button>
+                                        <button
+                                            onClick={() => !submitted && setAnsQ4({ ...ansQ4, [item.id]: 'Sai' })}
+                                            className={`px-6 py-2 rounded-lg font-bold border-2 transition-all min-w-[80px]
+                                                ${ansQ4[item.id] === 'Sai' ? 'bg-red-500 text-white border-red-600 shadow-inner' : 'bg-white text-gray-600 border-gray-300 hover:bg-red-50'}
+                                            `}
+                                        >
+                                            Sai
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        {submitted && !results.isCorrect.q4 && (
+                            <div className="mt-4 p-3 bg-red-50 text-red-800 rounded-lg text-sm">
+                                <strong>Đáp án đúng:</strong> 1. Sai | 2. Đúng | 3. Đúng | 4. Sai
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            const renderQ5 = () => {
+                return (
+                    <div className={`bg-white rounded-2xl p-6 shadow-md mb-8 ${getBorderClass(results?.isCorrect?.q5)}`}>
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-xl font-bold text-blue-900">Câu 5 – TÌNH HUỐNG (2 điểm)</h3>
+                            {submitted && (results.isCorrect.q5 ? <CheckCircle className="text-green-500 w-8 h-8" /> : <XCircle className="text-yellow-500 w-8 h-8" />)}
+                        </div>
+                        
+                        <div className="p-4 bg-yellow-50 rounded-xl border border-yellow-200 mb-6">
+                            <p className="font-bold text-yellow-900 text-lg flex items-center gap-2">
+                                <Info className="w-6 h-6 flex-shrink-0" />
+                                Nếu em phải chọn nơi sinh sống lâu dài ở Trung Quốc, em sẽ chọn miền Đông hay miền Tây? Hãy giải thích lí do sự lựa chọn của em.
+                            </p>
+                        </div>
+
+                        <textarea
+                            value={ansQ5}
+                            onChange={(e) => !submitted && setAnsQ5(e.target.value)}
+                            placeholder="Nhập câu trả lời và giải thích của em vào đây..."
+                            className={`w-full p-4 border-2 rounded-xl min-h-[160px] text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-pink-500 transition-colors ${
+                                submitted ? 'bg-gray-50 border-gray-300 pointer-events-none' : 'bg-white border-blue-200'
+                            }`}
+                        />
+
+                        {submitted && (
+                            <div className="mt-6 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-lg text-sm">
+                                <strong>Gợi ý đáp án (Giáo viên sẽ xem xét chấm điểm chi tiết phần này):</strong><br/><br/>
+                                - <strong>Trường hợp chọn Miền Đông:</strong> Địa hình thấp, nhiều đồng bằng | Khí hậu ẩm, mưa nhiều | Nguồn nước dồi dào → Điều kiện tự nhiên thuận lợi, dễ sinh sống lâu dài.<br/>
+                                - <strong>Trường hợp chọn Miền Tây:</strong> Địa hình cao, hiểm trở | Khí hậu khô hạn, khắc nghiệt → Khó sinh sống hơn.<br/><br/>
+                                <em className="text-gray-500">* Điểm máy chấm tự động (tối đa 2đ) dựa trên việc nhận diện độ dài và các từ khóa quan trọng của em.</em>
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            // --- RENDER FLOW ---
+            if (step === 'intro') {
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-yellow-300 to-yellow-500 flex items-center justify-center p-4 font-sans text-blue-900">
+                        <div className="bg-white rounded-[2rem] shadow-2xl p-8 md:p-12 w-full max-w-2xl text-center transform transition-all">
+                            <div className="w-20 h-20 bg-pink-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+                                <BookOpen className="w-10 h-10 text-pink-600" />
+                            </div>
+                            <h1 className="text-3xl md:text-4xl font-black text-blue-900 mb-2 uppercase tracking-tight">Phiếu Học Tập Tương Tác</h1>
+                            <h2 className="text-xl md:text-2xl font-bold text-pink-600 mb-6">Môn Địa Lí Lớp 11</h2>
+                            
+                            <div className="bg-blue-50 rounded-2xl p-6 mb-8 text-left border-2 border-blue-100">
+                                <p className="font-bold text-blue-800 mb-2 flex items-center"><Info className="w-5 h-5 mr-2" /> Chủ đề: Điều kiện tự nhiên Trung Quốc</p>
+                                <p className="font-medium text-gray-700 flex items-center"><Clock className="w-4 h-4 mr-2" /> Thời gian: 5 phút</p>
+                                <p className="font-medium text-gray-700 flex items-center mt-1"><Award className="w-4 h-4 mr-2" /> Thang điểm: 10 điểm</p>
+                                <div className="mt-4 pt-4 border-t border-blue-200">
+                                    <p className="text-sm text-gray-600 italic">Đọc kĩ nội dung bài học về sông, hồ, sinh vật, khoáng sản và biển của Trung Quốc, sau đó hoàn thành các câu hỏi.</p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4 mb-8">
+                                <div className="relative">
+                                    <div className="absolute left-4 top-3.5 text-gray-400 w-5 h-5"><User /></div>
+                                    <input 
+                                        type="text" 
+                                        placeholder="HỌ VÀ TÊN (*Bắt buộc)" 
+                                        className="w-full bg-gray-50 border-2 border-gray-200 rounded-xl py-3 pl-12 pr-4 font-bold text-blue-900 focus:outline-none focus:border-pink-500 focus:bg-white transition-colors"
+                                        value={student.name}
+                                        onChange={(e) => setStudent({...student, name: e.target.value.toUpperCase()})}
+                                    />
+                                </div>
+                                <div className="relative">
+                                    <div className="absolute left-4 top-3.5 text-gray-400 w-5 h-5"><BookOpen /></div>
+                                    <input 
+                                        type="text" 
+                                        placeholder="LỚP (*Bắt buộc)" 
+                                        className="w-full bg-gray-50 border-2 border-gray-200 rounded-xl py-3 pl-12 pr-4 font-bold text-blue-900 focus:outline-none focus:border-pink-500 focus:bg-white transition-colors"
+                                        value={student.class}
+                                        onChange={(e) => setStudent({...student, class: e.target.value.toUpperCase()})}
+                                    />
+                                </div>
+                            </div>
+
+                            <button 
+                                onClick={handleStart}
+                                className="w-full bg-pink-600 text-white font-black py-4 px-8 rounded-full text-xl shadow-[0_8px_0_rgb(190,24,93)] hover:shadow-[0_4px_0_rgb(190,24,93)] hover:translate-y-1 transition-all flex justify-center items-center group"
+                            >
+                                BẮT ĐẦU LÀM BÀI 
+                                <Play className="ml-2 w-6 h-6 fill-current group-hover:animate-pulse" />
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen bg-[#FDF8F0] font-sans pb-24 selection:bg-pink-200">
+                    {/* Sticky Header */}
+                    <div className="sticky top-0 z-50 bg-blue-900 text-white shadow-lg">
+                        <div className="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
+                            <div className="flex flex-col">
+                                <span className="font-bold text-lg truncate w-48 md:w-auto">Điều kiện tự nhiên Trung Quốc</span>
+                                <span className="text-blue-300 text-xs font-medium">{student.name} - Lớp {student.class}</span>
+                            </div>
+                            <div className={`flex items-center gap-2 px-4 py-1.5 rounded-full font-bold text-lg border-2 ${timeLeft < 60 && !submitted ? 'bg-red-500 text-white border-red-400 animate-pulse' : 'bg-yellow-400 text-blue-900 border-yellow-300'}`}>
+                                <Clock className="w-5 h-5" />
+                                {formatTime(timeLeft)}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Main Content Area */}
+                    <div className="max-w-4xl mx-auto px-4 py-8 md:py-10">
+                        {/* Progress Info */}
+                        {!submitted && (
+                             <div className="bg-yellow-100 border border-yellow-300 text-yellow-800 px-4 py-3 rounded-xl mb-8 font-medium text-sm text-center shadow-sm">
+                                 Hãy đọc kĩ câu hỏi và hoàn thành tất cả các phần. Nhấn nút "Chấm điểm" ở cuối trang khi hoàn thành.
+                             </div>
+                        )}
+
+                        {/* Questions */}
+                        <div className="space-y-8 relative">
+                            {renderQ1()}
+                            {renderQ2()}
+                            {renderQ3()}
+                            {renderQ4()}
+                            {renderQ5()}
+                        </div>
+
+                        {/* Action Button */}
+                        {!submitted ? (
+                            <div className="mt-12 text-center">
+                                <button 
+                                    onClick={handleSubmit}
+                                    disabled={isSubmitting}
+                                    className={`text-white font-black py-4 px-12 rounded-full text-2xl transition-all w-full md:w-auto flex items-center justify-center mx-auto
+                                        ${isSubmitting ? 'bg-blue-400 cursor-not-allowed translate-y-1' : 'bg-blue-600 shadow-[0_8px_0_rgb(30,58,138)] hover:shadow-[0_4px_0_rgb(30,58,138)] hover:translate-y-1'}
+                                    `}
+                                >
+                                    {isSubmitting ? (
+                                        <React.Fragment>
+                                            <Loader2 className="w-8 h-8 mr-3 animate-spin" />
+                                            ĐANG LƯU KẾT QUẢ...
+                                        </React.Fragment>
+                                    ) : (
+                                        'CHẤM ĐIỂM'
+                                    )}
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="mt-12 text-center bg-white p-8 rounded-2xl shadow-md border-2 border-dashed border-gray-300">
+                                <h3 className="text-2xl font-black text-blue-900 mb-2">Đã hoàn thành bài tập!</h3>
+                                <p className="text-xl font-bold text-pink-600 mb-6">Tổng điểm đạt được: {results.total} / 10</p>
+                                <div className="flex flex-col md:flex-row justify-center gap-4">
+                                    <button 
+                                        onClick={() => setShowResultModal(true)}
+                                        className="bg-blue-600 text-white font-bold py-3 px-8 rounded-full shadow hover:bg-blue-700 transition"
+                                    >
+                                        Xem Bảng Điểm
+                                    </button>
+                                    <button 
+                                        onClick={handleRetry}
+                                        className="bg-pink-500 text-white font-bold py-3 px-8 rounded-full shadow hover:bg-pink-600 transition flex items-center justify-center"
+                                    >
+                                        <RefreshCw className="w-5 h-5 mr-2" /> Làm Lại Bài
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Result Modal Overlay */}
+                    {showResultModal && results && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-blue-900/80 backdrop-blur-sm animate-fadeIn">
+                            <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden transform transition-all scale-100">
+                                <div className="bg-gradient-to-r from-yellow-400 to-yellow-500 p-8 text-center relative">
+                                    <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg border-4 border-yellow-100">
+                                        <span className="text-4xl font-black text-blue-900">{results.total}</span>
+                                        <span className="text-lg font-bold text-gray-500 mt-2">/10</span>
+                                    </div>
+                                    <h2 className="text-3xl font-black text-blue-900 mb-1">{results.feedback}</h2>
+                                </div>
+                                
+                                <div className="p-8">
+                                    <div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-100">
+                                        <p className="flex justify-between font-bold text-gray-700 border-b border-gray-200 pb-2 mb-2">
+                                            <span>Họ và tên:</span> <span className="text-blue-900">{student.name}</span>
+                                        </p>
+                                        <p className="flex justify-between font-bold text-gray-700 border-b border-gray-200 pb-2 mb-2">
+                                            <span>Lớp:</span> <span className="text-blue-900">{student.class}</span>
+                                        </p>
+                                        <p className="flex justify-between font-bold text-gray-700">
+                                            <span>Số câu trọn vẹn:</span> <span className="text-green-600">{results.perfectCount} / 5</span>
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-2 mb-8">
+                                        <div className="flex justify-between text-sm font-medium"><span>Câu 1 (Kéo thả):</span> <span>{results.scores.q1} / 2.0</span></div>
+                                        <div className="flex justify-between text-sm font-medium"><span>Câu 2 (Nối):</span> <span>{results.scores.q2} / 2.0</span></div>
+                                        <div className="flex justify-between text-sm font-medium"><span>Câu 3 (Trắc nghiệm):</span> <span>{results.scores.q3} / 2.0</span></div>
+                                        <div className="flex justify-between text-sm font-medium"><span>Câu 4 (Đúng/Sai):</span> <span>{results.scores.q4} / 2.0</span></div>
+                                        <div className="flex justify-between text-sm font-medium"><span>Câu 5 (Tự luận):</span> <span>{results.scores.q5} / 2.0</span></div>
+                                    </div>
+
+                                    <div className="flex gap-3">
+                                        <button 
+                                            onClick={() => setShowResultModal(false)}
+                                            className="flex-1 bg-blue-900 text-white font-bold py-4 rounded-xl text-md hover:bg-blue-800 transition"
+                                        >
+                                            XEM LỖI SAI
+                                        </button>
+                                        <button 
+                                            onClick={handleRetry}
+                                            className="flex-1 bg-pink-500 text-white font-bold py-4 rounded-xl text-md hover:bg-pink-600 transition flex items-center justify-center"
+                                        >
+                                            <RefreshCw className="w-5 h-5 mr-2" /> LÀM LẠI
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
